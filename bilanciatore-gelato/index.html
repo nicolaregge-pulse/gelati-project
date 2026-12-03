@@ -130,6 +130,29 @@ dialog::backdrop{background:#0008}
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
+<div id="pwgate" style="position:fixed;inset:0;z-index:9999;background:var(--bg);color:var(--ink);display:flex;align-items:center;justify-content:center;font:16px/1.5 Inter,system-ui,sans-serif">
+  <form id="pwgate-form" style="text-align:center;padding:24px;max-width:320px;width:100%">
+    <h1 style="font-size:22px;margin-bottom:12px">Bilanciatore gelato</h1>
+    <p style="color:var(--mute);margin-bottom:16px">Pagina riservata: inserisci la password</p>
+    <input id="pwgate-input" type="password" autocomplete="off" style="width:100%;margin-bottom:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);padding:9px 11px;min-height:44px;font-size:16px" placeholder="Password">
+    <button class="pri" type="submit" style="width:100%">Entra</button>
+    <p id="pwgate-err" style="color:var(--hi);display:none;margin-top:10px">Password errata</p>
+  </form>
+</div>
+<script>
+(function(){
+  var PW = 'GuidoNicola';
+  var KEY = 'gelato-gate-ok';
+  function unlock(){ var g = document.getElementById('pwgate'); if (g) g.remove(); try{ sessionStorage.setItem(KEY,'1'); }catch(e){} }
+  try{ if (sessionStorage.getItem(KEY) === '1') { unlock(); } }catch(e){}
+  var f = document.getElementById('pwgate-form');
+  if (f) f.addEventListener('submit', function(e){
+    e.preventDefault();
+    var v = document.getElementById('pwgate-input').value;
+    if (v === PW) { unlock(); } else { document.getElementById('pwgate-err').style.display='block'; }
+  });
+})();
+</script>
 <header>
   <div class="top"><div class="brand">Bilanciatore gelato<small>assistito</small></div><div id="store">Caricamento…</div></div>
   <nav id="nav">
