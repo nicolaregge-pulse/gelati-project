@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bilanciatore gelato assistito</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: laboratorio di gelateria, preciso e caldo, si usa con le mani occupate
+   IDEA: la vaschetta in vetrina + il quaderno di laboratorio
+   PICTURE: la vaschetta riempita a strati con la composizione della miscela, e le barre dei parametri con la fascia min–max
+   COLOUR and TYPE: cacao profondo, bianco, fragola come accento, pistacchio per "ok"; Sora + Inter
+   LAYOUT: barra cacao in alto, assistente a sinistra e vaschetta/risultato a destra; su telefono tutto in colonna */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#16100e);--panel:light-dark(#f7f3f0,#211915);--line:light-dark(#e6ddd7,#3a2e28);
+--ink:light-dark(#24140f,#f4ece8);--mute:light-dark(#6f5d55,#b9a79f);--cocoa:#2a1712;--cocoa2:#3d2219;
+--berry:#d9284f;--ok:light-dark(#4d8a22,#93c96a);--low:light-dark(#1f63c6,#7fb0ff);--hi:light-dark(#c4203f,#ff7d94)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Sora,Inter,sans-serif;font-weight:600;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(28px,4vw,42px)}h2{font-size:22px}h3{font-size:17px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:10px 14px;min-height:44px}
+button.pri{background:var(--berry);border-color:var(--berry);color:#fff;font-weight:600}
+button.ghost{background:transparent}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--berry);outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+input,select,textarea{border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:9px 11px;min-height:44px;font-size:16px}
+header{background:var(--cocoa);color:#fff;padding:14px max(4vw,16px) 0}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+.brand{font-family:Sora;font-size:19px}.brand small{font-family:Inter;font-size:13px;opacity:.7;margin-left:8px}
+#store{font-size:13px;opacity:.75}
+nav{display:flex;gap:4px;overflow-x:auto;margin-top:10px}
+nav button{flex:none;background:transparent;border:0;color:#fff;opacity:.75;border-radius:10px 10px 0 0;padding:10px 16px;white-space:nowrap}
+nav button[aria-current=true]{background:var(--bg);color:var(--ink);opacity:1;font-weight:600}
+main{padding:clamp(18px,3vw,36px) max(4vw,16px);max-width:1320px;margin:0 auto}
+.view{display:none}.view.on{display:block}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(18px,3vw,36px);align-items:start}
+@media(max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--panel);border-radius:16px;padding:clamp(16px,2.4vw,26px)}
+.sub{color:var(--mute);margin:8px 0 18px}
+.ask{display:flex;gap:10px;align-items:stretch}
+#mic{width:72px;min-width:72px;border-radius:50%;height:72px;background:var(--berry);border:0;color:#fff;display:grid;place-items:center;flex:none}
+#mic svg{width:30px;height:30px}#mic.live{animation:pulse 1.2s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 12px color-mix(in srgb,var(--berry) 25%,transparent)}}
+@media(prefers-reduced-motion:reduce){#mic.live{animation:none;outline:4px solid var(--berry)}}
+#q{flex:1;resize:vertical;min-height:72px}
+.ask .col{display:flex;flex-direction:column;gap:8px;flex:1}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.note{font-size:13px;color:var(--mute)}
+#chat{list-style:none;padding:0;margin:20px 0 0;display:flex;flex-direction:column;gap:10px}
+#chat li{padding:12px 14px;border-radius:14px;max-width:92%}
+#chat li.u{align-self:flex-end;background:var(--cocoa2);color:#fff}
+#chat li.a{background:var(--bg);border:1px solid var(--line)}
+#chat li.a ul{margin:6px 0 0;padding-left:18px;color:var(--mute);font-size:14px}
+#chat li.w{color:var(--mute);font-style:italic}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.chips button{min-height:36px;padding:6px 12px;font-size:14px;border-radius:999px}
+.rhead{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:999px;background:var(--line);color:var(--ink);vertical-align:middle}
+.tag.new{background:var(--berry);color:#fff}.tag.g{background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.pic{display:grid;grid-template-columns:170px minmax(0,1fr);gap:18px;align-items:center;margin:16px 0}
+@media(max-width:520px){.pic{grid-template-columns:120px minmax(0,1fr)}}
+.legend{display:grid;gap:4px;font-size:14px}.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.legend b{float:right;font-weight:600;font-variant-numeric:tabular-nums}
+.gauges{display:grid;gap:8px;margin:8px 0}
+.gz{display:grid;grid-template-columns:8.5em minmax(0,1fr) 5.2em 5.4em;gap:10px;align-items:center;font-size:14px}
+.gz .tr{position:relative;height:12px;border-radius:6px;background:var(--line)}
+.gz .bd{position:absolute;top:0;bottom:0;background:color-mix(in srgb,var(--ok) 40%,transparent);border-radius:6px}
+.gz .mk{position:absolute;top:-4px;width:4px;height:20px;border-radius:2px;background:var(--ink);transform:translateX(-2px)}
+.gz .v{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.st{font-size:12px;font-weight:600;text-align:center;border-radius:999px;padding:3px 6px;white-space:nowrap}
+.st.ok{color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent)}
+.st.basso{color:var(--low);background:color-mix(in srgb,var(--low) 14%,transparent)}
+.st.alto{color:var(--hi);background:color-mix(in srgb,var(--hi) 14%,transparent)}
+.st.na{color:var(--mute)}
+@media(max-width:520px){.gz{grid-template-columns:6.5em minmax(0,1fr) 4.6em}.gz .st{grid-column:3;font-size:11px}}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:13px;color:var(--mute);font-weight:500}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.info{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-top:14px}
+.info div{background:var(--bg);border-radius:12px;padding:10px 12px}.info b{display:block;font-size:20px;font-family:Sora}
+.info span{font-size:13px;color:var(--mute)}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.warn{border-left:4px solid var(--berry);padding:10px 12px;background:var(--bg);border-radius:8px;margin-top:12px;font-size:14px}
+.empty{color:var(--mute);text-align:center;padding:40px 10px}
+/* bilanciatore */
+.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:18px}
+.bar label{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:4px}
+.cat{margin-bottom:16px}.cat h3{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.ln{display:grid;grid-template-columns:minmax(0,1fr) 92px 62px 44px 44px;gap:6px;align-items:center;margin-bottom:6px}
+.ln input[type=number]{text-align:right}.ln .p{font-size:13px;text-align:right;color:var(--mute);font-variant-numeric:tabular-nums}
+.ln .fx{display:grid;place-items:center}.ln input[type=checkbox]{width:22px;height:22px;min-height:0}
+.ln .x{padding:0;min-height:40px}
+.ln.miss input[type=text]{border-color:var(--hi)}
+.lnh{font-size:12px;color:var(--mute)}
+.small{min-height:36px;padding:6px 12px;font-size:14px}
+#cam{width:72px;min-width:72px;height:72px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--panel)}
+#cam svg{width:28px;height:28px}.btns{display:flex;flex-direction:column;gap:8px}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap}.thumbs:empty{display:none}
+.thumbs figure{margin:0;position:relative}.thumbs img{width:64px;height:64px;object-fit:cover;border-radius:10px;display:block}
+.thumbs button{position:absolute;top:-8px;right:-8px;min-height:0;width:26px;height:26px;padding:0;border-radius:50%;font-size:14px;line-height:1}
+.opts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.opts button{min-height:38px;padding:6px 12px;font-size:14px;border-radius:999px;background:var(--panel)}
+.chk{display:inline-flex;gap:8px;align-items:center;font-size:14px}.chk input{width:22px;height:22px;min-height:0}
+.settings{display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-top:12px;font-size:14px}
+details.imp{margin-top:14px;background:var(--panel);border-radius:14px;padding:12px 14px}
+details.imp summary{cursor:pointer;font-weight:600;min-height:28px}
+details.imp textarea{width:100%;margin:10px 0}
+.cmp td.n b{color:var(--berry)}
+.settings select{min-height:38px;padding:6px 10px;font-size:15px}
+td.pan input{width:22px;height:22px;min-height:0}
+/* liste */
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}
+.filters button[aria-pressed=true]{background:var(--cocoa2);color:#fff;border-color:var(--cocoa2)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.card{background:var(--panel);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:6px}
+.card p{margin:0;font-size:14px;color:var(--mute)}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.form label{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:4px}
+.form .wide{grid-column:1/-1}
+.scroll{overflow-x:auto}
+dialog{border:0;border-radius:16px;padding:22px;max-width:min(560px,92vw);background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#0008}
+@media(max-width:600px){#mic,#cam{width:56px;min-width:56px;height:56px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}
+.ln{grid-template-columns:minmax(0,1fr) 80px 44px 40px}.ln .p{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+  <div class="top"><div class="brand">Bilanciatore gelato<small>assistito</small></div><div id="store">Caricamento…</div></div>
+  <nav id="nav">
+    <button data-v="assistente">Assistente</button><button data-v="bilanciatore">Bilanciatore</button>
+    <button data-v="ricette">Ricette</button><button data-v="ingredienti">Ingredienti</button><button data-v="profili">Profili</button>
+  </nav>
+</header>
+<main>
+  <section class="view" id="v-assistente">
+    <div class="two">
+      <div>
+        <h1>Che gelato facciamo?</h1>
+        <p class="sub">Premi il microfono e dimmi gusto e quantità, oppure fotografa l'etichetta di un alimento o la tua dispensa. Per esempio: "gelato al pistacchio, tre chili", "sorbetto con questa polvere di lampone, due chili", "rendilo meno dolce".</p>
+        <div class="ask">
+          <div class="btns"><button id="mic" aria-label="Detta" hidden><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 15a4 4 0 0 0 4-4V6a4 4 0 0 0-8 0v5a4 4 0 0 0 4 4Zm6.5-4a.75.75 0 0 0-1.5 0 5 5 0 0 1-10 0 .75.75 0 0 0-1.5 0 6.5 6.5 0 0 0 5.75 6.45V20H9a.75.75 0 0 0 0 1.5h6a.75.75 0 0 0 0-1.5h-2.25v-2.55A6.5 6.5 0 0 0 18.5 11Z"/></svg></button>
+          <button id="cam" aria-label="Aggiungi foto" hidden><svg viewBox="0 0 24 24" fill="currentColor"><path d="M9.4 4a2 2 0 0 0-1.7 1l-.8 1.3H5a3 3 0 0 0-3 3V17a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3V9.3a3 3 0 0 0-3-3h-1.9l-.8-1.3a2 2 0 0 0-1.7-1H9.4ZM12 9a4 4 0 1 1 0 8 4 4 0 0 1 0-8Zm0 1.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8Z"/></svg></button></div>
+          <input type="file" id="ph" accept="image/*" multiple hidden>
+          <div class="col">
+            <div class="thumbs" id="thumbs"></div>
+            <textarea id="q" rows="2" placeholder="Scrivi o detta la richiesta…"></textarea>
+            <div class="row"><button class="pri" id="send">Invia</button><button class="ghost" id="newchat">Nuova conversazione</button><span class="note" id="micnote"></span></div>
+          </div>
+        </div>
+        <div class="settings"><label class="chk"><input type="checkbox" id="onlypan"> Usa solo la mia dispensa</label>
+          <label>Conservazione <select id="serv"><option value="vetrina">Vetrina (come da profilo)</option><option value="freezer">Freezer −18 °C</option></select></label></div>
+        <details class="imp" id="imp"><summary>Importa una ricetta dal web o da un libro</summary>
+          <p class="note">Copia il testo della ricetta dal sito e incollalo qui, oppure fotografa la pagina con il pulsante foto. I link non si possono aprire da questa pagina.</p>
+          <textarea id="imp-t" rows="6" placeholder="Es.  500 ml di latte intero, 200 ml di panna, 4 tuorli, 150 g di zucchero, 80 g di pasta di pistacchio…"></textarea>
+          <div class="row"><label>Peso da produrre (g, facoltativo) <input id="imp-p" type="number" min="0" style="width:130px"></label><button class="pri" id="imp-go">Importa e bilancia</button></div>
+        </details>
+        <ol id="chat"></ol>
+      </div>
+      <div class="panel" id="res"></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-bilanciatore">
+    <div class="bar">
+      <label>Nome ricetta<input id="b-nome" style="width:min(320px,80vw)"></label>
+      <label>Profilo<select id="b-prof"></select></label>
+      <label>Peso totale (g)<input id="b-peso" type="number" min="1" step="1" style="width:130px"></label>
+      <button id="b-scala">Ricalcola su questo peso</button>
+      <label>Conservazione<select id="b-serv"><option value="vetrina">Vetrina (come da profilo)</option><option value="freezer">Freezer −18 °C</option></select></label>
+    </div>
+    <div class="two">
+      <div id="b-lines"></div>
+      <div class="panel" id="b-res"></div>
+    </div>
+  </section>
+
+  <section class="view" id="v-ricette">
+    <div class="rhead"><div><h1>Ricette</h1><p class="sub">Le ricette del tuo file Excel più quelle che salvi qui. Aprile nel bilanciatore per modificarle o ricalcolarle su un altro peso.</p></div>
+    <button class="pri" id="r-new">Nuova ricetta vuota</button></div>
+    <input id="r-q" type="search" placeholder="Cerca per nome o ingrediente" style="width:min(420px,100%)">
+    <div class="filters" id="r-f"></div>
+    <div id="r-list"></div>
+  </section>
+
+  <section class="view" id="v-ingredienti">
+    <div class="rhead"><div><h1>Ingredienti</h1><p class="sub">Tutte le caratteristiche del file: zuccheri, grassi, SLNG, altri solidi, POD, PAC, dosi minime e massime. Le percentuali si scrivono come numeri (12 = 12%).</p></div>
+    <button class="pri" id="i-new">Nuovo alimento</button></div>
+    <div class="panel" id="i-form" hidden></div>
+    <input id="i-q" type="search" placeholder="Cerca alimento" style="width:min(420px,100%);margin-top:14px">
+    <div class="filters" id="i-f"></div>
+    <div class="scroll"><table class="stack" id="i-tab"></table></div>
+  </section>
+
+  <section class="view" id="v-profili">
+    <h1>Profili</h1>
+    <p class="sub">Minimi e massimi usati per il bilanciamento, come nel foglio Configurazione. Lascia 0 e 0 per ignorare un parametro.</p>
+    <div class="filters" id="p-f"></div>
+    <div class="scroll"><table id="p-tab"></table></div>
+    <div class="actions"><button id="p-reset">Ripristina i valori del file per questo profilo</button></div>
+  </section>
+</main>
+
+<dialog id="dlg"><h2 id="dlg-t"></h2><p id="dlg-m"></p><div class="actions" id="dlg-a"></div></dialog>
+
+<script src="config.js"></script>
+<script src="engine.js"></script>
+<script>
+{
+const E = window.Engine, $ = s => document.querySelector(s);
+const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const use = n => (window.claude && window.claude.use ? window.claude.use(n).catch(() => null) : Promise.resolve(null));
+const nf = (v, d = 1) => (v == null || isNaN(v) ? '–' : Number(v).toLocaleString('it-IT', { minimumFractionDigits: d, maximumFractionDigits: d }));
+const pc = (v, d = 1) => (v == null ? '–' : nf(v * 100, d) + '%');
+const keyOf = (cat, nome) => cat + '|' + String(nome).trim().toLowerCase();
+const fnv = s => { let x = 2166136261; for (const c of s) { x ^= c.codePointAt(0); x = Math.imul(x, 16777619) >>> 0; } return x.toString(36); };
+const CATN = Object.fromEntries(Object.entries(E.CATS).map(([k, v]) => [k, v.nome]));
+const ORDER = ['lat', 'neu', 'zuc', 'pri', 'fru', 'alc', 'tri'];
+
+const S = {
+  base: null, ov: { ing: {}, rec: {}, prof: {}, pan: {} }, pend: {}, imgs: [], imgMax: 0,
+  cur: { id: null, nome: 'Nuova ricetta', profilo: 'Gelato', note: '', peso: 1000, lines: [], serv: 'vetrina' },
+  chat: [], view: 'assistente', rf: 'tutte', if: 'tutte', pf: 'Gelato', edit: null, offAfter: null,
+};
+
+/* ---------- archivio ---------- */
+const Store = {
+  col: null, ls: false, q: {},
+  async init() {
+    const t = setTimeout(() => { $('#store').textContent = 'Archivio non raggiungibile: le modifiche restano in questo browser'; }, 10000);
+    try {
+      const [db, user] = await Promise.all([use('db'), use('user')]);
+      const id = user ? await user.id() : null;
+      if (db && id) {
+        this.col = db.collection('data/users/' + id);
+        const snap = await this.col.get();
+        snap.docs.forEach(d => this.take(d.data()));
+        clearTimeout(t); $('#store').textContent = 'Salvato sul tuo account';
+        return;
+      }
+    } catch (e) { /* passa al browser */ }
+    clearTimeout(t);
+    this.ls = true;
+    try { const raw = localStorage.getItem('gelato-ov'); if (raw) S.ov = { ing: {}, rec: {}, prof: {}, pan: {}, ...JSON.parse(raw) }; } catch (e) {}
+    $('#store').textContent = 'Salvato in questo browser';
+  },
+  take(b) { if (b && b.kind && S.ov[b.kind]) S.ov[b.kind][b.key] = b.deleted ? { deleted: true } : b.data; },
+  put(kind, key, data) {
+    S.ov[kind][key] = data || { deleted: true };
+    if (this.col) {
+      const id = kind + '-' + fnv(key), body = { kind, key, data: data || null, deleted: !data };
+      this.q[id] = (this.q[id] || Promise.resolve()).then(() => this.col.doc(id).set(body)).catch(e => {
+        if (e && (e.code === 'invalid_argument' || e.code === 'not_granted' || e.code === 'revoked')) {
+          this.col = null; this.ls = true;
+          try { localStorage.setItem('gelato-ov', JSON.stringify(S.ov)); } catch (x) {}
+          $('#store').dataset.base = 'Salvato solo in questo browser (il tuo account non può scrivere su questa pagina)';
+          $('#store').textContent = $('#store').dataset.base;
+        } else toast('Salvataggio non riuscito: ' + (e.code || e.message));
+      });
+    } else { try { localStorage.setItem('gelato-ov', JSON.stringify(S.ov)); } catch (e) {} }
+  },
+};
+
+/* ---------- dati uniti ---------- */
+function ingredients() {
+  const m = new Map();
+  S.base.ingredienti.forEach(i => m.set(keyOf(i.cat, i.nome), { ...i, fonte: 'file' }));
+  for (const [k, v] of Object.entries(S.ov.ing)) { if (v.deleted) m.delete(k); else m.set(k, { ...v, fonte: m.has(k) ? 'modificato' : 'tuo' }); }
+  for (const [k, v] of Object.entries(S.pend)) if (!m.has(k)) m.set(k, { ...v, fonte: 'nuovo' });
+  return m;
+}
+let IM = new Map();
+const refreshIng = () => { IM = ingredients(); };
+const find = (cat, nome) => IM.get(keyOf(cat, nome)) || null;
+function profiles() { return S.base.profili.map(p => (S.ov.prof[p.id] && !S.ov.prof[p.id].deleted ? { ...p, t: S.ov.prof[p.id].t } : p)); }
+const prof = id => profiles().find(p => p.id === id) || profiles()[0];
+// conservazione in freezer: PAC ricavato dalla formula di temperatura del file (T = −PAC/2, sorbetti /2,5)
+function profEff() {
+  const p = prof(S.cur.profilo);
+  if (S.cur.serv !== 'freezer' || p.id === 'Granita') return p;
+  const k = p.id === 'Sorbetto' ? 2.5 : 2, c = 18 * k;
+  return { ...p, t: { ...p.t, pac: [c - k, c + k] } };
+}
+const hasPan = k => !!(S.ov.pan[k] && !S.ov.pan[k].deleted);
+const setPan = (k, on) => { if (hasPan(k) !== on) Store.put('pan', k, on ? { ok: true } : null); };
+function recipes() {
+  const m = new Map();
+  S.base.ricette.forEach(r => m.set(r.id, { ...r, fonte: 'file' }));
+  for (const [k, v] of Object.entries(S.ov.rec)) { if (v.deleted) m.delete(k); else m.set(k, { ...v, fonte: m.has(k) ? 'modificata' : 'tua' }); }
+  return [...m.values()];
+}
+
+/* ---------- ricetta corrente ---------- */
+const total = L => L.reduce((s, l) => s + (+l.g || 0), 0);
+function loadRecipe(r, peso) {
+  peso = peso || r.peso || 1000;
+  S.cur = { id: r.id, nome: r.nome, profilo: r.profilo, note: r.note || '', peso, serv: r.serv || S.cur.serv || 'vetrina',
+    lines: r.items.map(i => ({ cat: i.cat, nome: i.nome, g: rnd(i.pct * peso), gusto: !!i.gusto })) };
+}
+const rnd = g => (g >= 20 ? Math.round(g) : Math.round(g * 10) / 10);
+function scaleTo(peso) {
+  const t = total(S.cur.lines); if (!t || !peso) return;
+  S.cur.lines.forEach(l => { l.g = rnd((+l.g || 0) * peso / t); });
+  S.cur.peso = peso;
+}
+const calc = () => E.calcola(S.cur.lines, find, profEff());
+const offOf = r => r.checks.filter(c => c.stato === 'basso' || c.stato === 'alto');
+// correttori che il bilanciamento può aggiungere se con i soli ingredienti presenti non si rientra
+const HELP = {
+  Gelato: [['zuc', 'Destrosio'], ['lat', 'Latte in Polvere Magro'], ['neu', 'Neutro Crema Carruba/Guar']],
+  Gastronomico: [['zuc', 'Destrosio'], ['lat', 'Latte in Polvere Magro'], ['neu', 'Neutro Crema Carruba/Guar']],
+  Vegan: [['zuc', 'Destrosio'], ['neu', 'Neutro Vegan Creme']],
+  Sorbetto: [['zuc', 'Destrosio'], ['pri', 'Acqua'], ['neu', 'Neutro Frutta Tara/Guar (Polpa)']],
+  Granita: [['zuc', 'Destrosio'], ['pri', 'Acqua']],
+};
+function balanceOnce(lines, aiuti) {
+  const blocchi = new Set(), gusto = new Set();
+  lines.forEach((l, i) => { if (l.fix) blocchi.add(i); if (l.gusto) gusto.add(i); });
+  const res = E.bilancia(lines, find, profEff(), { peso: S.cur.peso || total(lines), blocchi, gusto, aiuti });
+  return res.ok ? res.lines.map((l, i) => ({ ...lines[i], g: l.g })) : (toast(res.msg), null);
+}
+function autoBalance() {
+  S.helped = [];
+  let out = balanceOnce(S.cur.lines, new Set());
+  if (!out) return false;
+  const off = E.calcola(out, find, profEff()).checks.filter(c => c.stato === 'basso' || c.stato === 'alto');
+  const add = (HELP[S.cur.profilo] || HELP.Gelato).filter(([c, n]) => find(c, n) && !out.some(l => l.cat === c && (l.nome === n || c === 'neu')) && (!$('#onlypan').checked || n === 'Acqua' || hasPan(keyOf(c, n))));
+  if (off.length && add.length) {
+    const base = S.cur.lines.length, trial = [...S.cur.lines, ...add.map(([cat, nome]) => ({ cat, nome, g: 0, aiuto: true }))];
+    const out2 = balanceOnce(trial, new Set(add.map((_, k) => base + k)));
+    if (out2) {
+      const off2 = E.calcola(out2, find, profEff()).checks.filter(c => c.stato === 'basso' || c.stato === 'alto');
+      if (off2.length < off.length) {
+        const kept = out2.filter(l => !(l.aiuto && l.g < 0.5));
+        S.helped = kept.filter(l => l.aiuto).map(l => l.nome);
+        kept.forEach(l => delete l.aiuto);
+        out = kept;
+      }
+    }
+  }
+  S.cur.lines = out;
+  return true;
+}
+const helpedMsg = () => (S.helped && S.helped.length ? 'Per rientrare nei limiti ho aggiunto: ' + S.helped.join(', ') + '.' : '');
+function curToRecipe() {
+  const t = total(S.cur.lines) || 1;
+  return { id: S.cur.id, profilo: S.cur.profilo, nome: S.cur.nome.trim() || 'Senza nome', note: S.cur.note || '', peso: Math.round(t), serv: S.cur.serv || 'vetrina',
+    items: S.cur.lines.filter(l => l.nome && +l.g > 0).map(l => ({ cat: l.cat, nome: l.nome, pct: +((+l.g) / t).toFixed(6), ...(l.gusto ? { gusto: true } : {}) })) };
+}
+function saveRecipe(asNew) {
+  const pend = S.cur.lines.filter(l => S.pend[keyOf(l.cat, l.nome)]);
+  if (pend.length) savePending();
+  const r = curToRecipe();
+  if (!r.items.length) return toast('La ricetta è vuota');
+  if (asNew || !r.id) r.id = 'u' + Date.now().toString(36);
+  S.cur.id = r.id;
+  Store.put('rec', r.id, r);
+  toast('Ricetta "' + r.nome + '" salvata');
+  render();
+}
+function savePending() {
+  for (const [k, v] of Object.entries(S.pend)) { const { fonte, nuovo, ...d } = v; Store.put('ing', k, d); if (v.foto) setPan(k, true); }
+  S.pend = {}; refreshIng();
+}
+
+/* ---------- assistente ---------- */
+let sampleFn = null, dict = null, busy = false;
+function ctx() {
+  const fmt = v => +(+v).toFixed(4);
+  const P = profiles().map(p => p.id + ' (' + p.nome + '): ' + Object.entries(p.t).filter(([, r]) => r[0] || r[1]).map(([k, r]) => k + ' ' + fmt(r[0]) + '-' + fmt(r[1])).join(', ')).join('\n');
+  const R = recipes().map(r => r.id + ' | ' + r.profilo + ' | ' + r.nome + ' | ' + r.items.map(i => i.nome + ' ' + Math.round(i.pct * 1000) + 'g').join(', ')).join('\n');
+  const I = ORDER.filter(c => c !== 'tri').map(c => '[' + c + ' – ' + CATN[c] + ']\n' + [...IM.values()].filter(i => i.cat === c).map(i =>
+    i.nome + (hasPan(keyOf(i.cat, i.nome)) ? ' [ho]' : '') + ': ' + E.CATS[c].campi.filter(f => i[f] != null && i[f] !== 0 && i[f] !== false).map(f => f + '=' + (f === 'liq' ? 'sì' : fmt(i[f]))).join(' ')).join('\n')).join('\n');
+  const t = total(S.cur.lines);
+  const C = S.cur.lines.length ? 'Nome: ' + S.cur.nome + ' | profilo ' + S.cur.profilo + ' | conservazione ' + (S.cur.serv || 'vetrina') + ' | peso ' + Math.round(t) + ' g\n' +
+    S.cur.lines.map(l => l.cat + ' | ' + l.nome + ' | ' + Math.round((l.g / t) * 1000) + ' g/kg' + (l.gusto ? ' | gusto' : '')).join('\n') +
+    '\nVerifica: ' + calc().checks.filter(c => c.stato !== 'na').map(c => c.nome + ' ' + (c.pct ? pc(c.v) : nf(c.v)) + ' (' + c.stato + ')').join(', ') : '(nessuna)';
+  return { P, R, I, C };
+}
+const RULES = `Sei l'assistente del laboratorio di un gelatiere italiano che bilancia le ricette con il metodo di Bilanciali (zuccheri, grassi, SLNG, altri solidi, solidi totali, POD, PAC). La richiesta spesso è dettata a voce: interpreta numeri e nomi detti a parole ("tre chili" = 3000 g, "un chilo e mezzo" = 1500 g).
+Rispondi SOLO con un oggetto JSON con questo schema:
+{"risposta": string, "azione": "carica"|"crea"|"modifica"|"chiedi", "profilo": string, "peso_g": number|null, "nome_ricetta": string, "ricetta_id": string|null,
+ "ingredienti": [{"cat": "lat"|"neu"|"zuc"|"pri"|"fru"|"alc"|"tri", "nome": string, "g_per_kg": number, "gusto": boolean}],
+ "nuovi_alimenti": [{"cat": string, "nome": string, ...campi della categoria}], "consigli": [string]}
+Valori degli alimenti: frazioni (0.12 = 12%). POD e PAC sono coefficienti per grammo di alimento (saccarosio: sol 1, pod 1, pac 1; destrosio: sol 0.92, pod 0.75, pac 1.9).
+Campi per categoria: lat {zuc,gra,slng,alt,min,max}; neu {zuc,pac,gra,slng,alt,liq (true se la dose va calcolata sui liquidi),min,max}; zuc {sol,pod,pac,min,max}; pri {zuc,gra,slng,alt,pod,pac,min,max}; fru {zuc,alt,min,max}; alc {zuc,grad,min,max}; tri = alimenti tritati aggiunti a fine mantecazione (granella, gocce), senza valori.
+Regole:
+1. Se tra le RICETTE ce n'è una per lo stesso gusto e profilo, azione "carica" con il suo ricetta_id.
+2. Altrimenti azione "crea": parti dalla base più adatta del profilo (per esempio Base bianca, Base gialla o Paste di frutta secca per le creme; Sorbetto Frutta per i sorbetti) e aggiungi il gusto. Quantità in g_per_kg (grammi su 1000 g di totale; la somma deve fare circa 1000). Metti gusto=true sugli ingredienti che danno il sapore: il bilanciamento automatico li tocca poco e sistema zuccheri, latte, panna, acqua e neutro. Usa i nomi ESATTI del DATABASE con la categoria giusta. Usa sempre un neutro.
+3. Se serve un alimento che non è nel DATABASE, inseriscilo in nuovi_alimenti con valori realistici da tabelle di composizione e min/max sensati, e usalo con lo stesso nome negli ingredienti. Nella risposta di' che i valori sono stimati e vanno controllati.
+4. Se la richiesta riguarda la RICETTA CORRENTE ("meno dolce", "aggiungi rum", "più cremoso", "fallo per 5 chili", "correggi"), azione "modifica" con la lista COMPLETA aggiornata degli ingredienti. Meno dolce = POD più basso a parità di PAC (sostituisci parte del saccarosio con destrosio o glucosio).
+5. Azione "chiedi" solo se non si capisce il gusto o il tipo; il peso non va mai chiesto: se manca usa quello della ricetta corrente o 1000 g e dillo.
+6. profilo è uno degli id dei PROFILI: crema/gelato al latte→Gelato; frutta senza latte→Sorbetto; granita→Granita; vegano→Vegan; salato o gastronomico→Gastronomico.
+7. risposta: una o due frasi in italiano colloquiale, da ascoltare con le mani in pasta. consigli: al massimo tre note tecniche brevi (maturazione, mantecazione, temperatura).
+8. Campi aggiuntivi dello schema: "dispensa": [{"cat","nome"}] alimenti che il gelatiere dice o mostra di avere (nomi del DATABASE o di nuovi_alimenti); "opzioni": [string] fino a 4 risposte rapide brevi quando fai una domanda; "servizio": "vetrina"|"freezer"|null se il gelatiere dice dove lo conserva. Azione "alimenti" quando la richiesta serve solo ad aggiungere alimenti o a dire cosa ha in dispensa, senza fare una ricetta.
+9. Domande: se manca un'informazione che cambia molto la ricetta (gelato al latte, sorbetto o vegano quando è ambiguo; conservazione in vetrina o freezer per un gelato da portare a casa) fai UNA sola domanda con azione "chiedi" e "opzioni". Altrimenti procedi e dichiara le ipotesi.
+10. FOTO. Se ci sono immagini: un'etichetta nutrizionale → crea l'alimento in nuovi_alimenti con i valori letti (e mettilo in "dispensa"); foto di prodotti o di una dispensa → riconosci ogni prodotto, abbinalo al nome del DATABASE più vicino e mettilo in "dispensa"; se non c'è nel DATABASE crealo in nuovi_alimenti. Se insieme alla foto il gelatiere chiede una ricetta, falla usando quell'alimento. Nella risposta di' cosa hai letto o riconosciuto; se qualcosa non si legge, dillo.
+11. LETTURA ETICHETTE (valori per 100 g, scrivili come frazioni): zuc = zuccheri; gra = grassi. Latticini (cat lat): slng = proteine + carboidrati, zuc = 0 salvo zuccheri aggiunti, perché nel database il lattosio sta negli SLNG. Altri alimenti: alt = 100 − umidità − zuccheri − grassi (fibre, proteine, amidi, sali); se l'umidità non è indicata, per polveri ed essiccati considera 3-5%. POD e PAC per grammo: per gli zuccheri della frutta usa la convenzione del database (POD = PAC = zuccheri); se in etichetta ci sono zuccheri aggiunti, usa i loro coefficienti (saccarosio 1 e 1, destrosio 0.75 e 1.9, maltodestrina circa 0.1 e 0.2) pesati per la quota dichiarata o stimata; per i prodotti al cacao PAC = −1.4 × grassi del cacao. Categoria: polveri, paste, creme, spezie, cacao → pri; latte, panna, yogurt, formaggi, uova → lat; zuccheri e dolcificanti → zuc; addensanti e stabilizzanti → neu; frutta fresca, purea o succo → fru; alcolici → alc. min e max: dose consigliata sul totale della miscela (per le polveri di frutta circa 0.04-0.10).
+13. IMPORTA. Se il gelatiere incolla o fotografa una ricetta presa dal web o da un libro, azione "importa": riporta TUTTI gli ingredienti con le quantità ORIGINALI convertite in grammi (uovo intero senza guscio 55 g, tuorlo 20 g, albume 35 g; latte 1 ml = 1.03 g, panna 1 ml = 1 g; cucchiaio di zucchero 12 g, cucchiaino 4 g; bacca di vaniglia 3 g; un pizzico di sale 1 g), abbina ogni ingrediente al nome del DATABASE più vicino (zucchero semolato = Saccarosio, tuorli = l'alimento uova/tuorlo del database), metti in "peso_originale_g" la somma dei grammi originali e in "ingredienti" i g_per_kg calcolati su quella somma. gusto = true sugli ingredienti che danno il sapore e sui tuorli o le uova (caratterizzano la crema). Non correggere tu le dosi: il bilanciamento lo fa la pagina. Nella risposta di' cosa hai convertito e cosa hai interpretato. Se il gelatiere dà solo un link, chiedigli di incollare il testo.
+12. Se SOLO DISPENSA è "sì", usa solo alimenti segnati [ho] più acqua; se manca qualcosa di essenziale (per esempio un neutro o uno zucchero) dillo e proponi cosa comprare.`;
+async function ask(text) {
+  text = text.trim(); const imgs = S.imgs.slice();
+  if (!text && imgs.length) text = 'Guarda ' + (imgs.length > 1 ? 'queste foto' : 'questa foto');
+  if (!text || busy) return;
+  if (!sampleFn) { pushMsg('a', window.claude ? 'L\'assistente non è disponibile in questa vista. Apri la pagina su claude.ai, mentre hai effettuato l\'accesso.' : 'L\'assistente non è attivo in questa versione: serve il server indicato in config.js. Bilanciatore, ricette e ingredienti funzionano comunque.'); return; }
+  busy = true; $('#send').disabled = true; $('#q').value = '';
+  pushMsg('u', text + (imgs.length ? ' (' + imgs.length + (imgs.length > 1 ? ' foto)' : ' foto)') : '')); S.imgs = []; drawThumbs();
+  const wait = pushMsg('w', imgs.length ? 'Guardo le foto…' : 'Ci penso…');
+  const { P, R, I, C } = ctx();
+  const hist = S.chat.filter(m => m.role !== 'w').slice(-8).map(m => (m.role === 'u' ? 'Gelatiere: ' : 'Assistente: ') + m.text).join('\n');
+  const prompt = RULES + '\n\nPROFILI\n' + P + '\n\nRICETTE (id | profilo | nome | ingredienti su 1 kg)\n' + R + '\n\nDATABASE\n' + I +
+    '\n\nRICETTA CORRENTE\n' + C + '\n\nSOLO DISPENSA: ' + ($('#onlypan').checked ? 'sì' : 'no') + ' | CONSERVAZIONE scelta: ' + (S.cur.serv || 'vetrina') +
+    '\n\nCONVERSAZIONE\n' + hist + '\n\nRICHIESTA ATTUALE: ' + text + (imgs.length ? '\n(Allegate ' + imgs.length + ' foto.)' : '');
+  const opt = { modelTier: imgs.length ? 'complex' : 'default', cache: false };
+  if (imgs.length) opt.images = imgs.map(i => i.blob);
+  try {
+    let out;
+    try { out = await sampleFn.json(prompt, opt); }
+    catch (e) { if (e && e.code) throw e; const r = await sampleFn(prompt, opt); out = JSON.parse(r.text.slice(r.text.indexOf('{'), r.text.lastIndexOf('}') + 1)); }
+    dropMsg(wait); applyAI({ ...(out || {}), _foto: imgs.length > 0 });
+  } catch (e) {
+    dropMsg(wait);
+    pushMsg('a', e && e.code === 'not_granted' ? 'Serve il tuo consenso per usare l\'assistente.' : e && e.code === 'rate_limited' ? 'Troppe richieste ravvicinate: riprova tra un momento.' : 'Non sono riuscito a rispondere. Riprova.');
+  }
+  busy = false; $('#send').disabled = false;
+}
+function matchLine(i) {
+  const cat = ORDER.includes(i.cat) ? i.cat : 'pri';
+  if (cat === 'tri' || find(cat, i.nome)) return { cat, nome: (find(cat, i.nome) || i).nome };
+  const k = String(i.nome).trim().toLowerCase();
+  for (const v of IM.values()) if (v.nome.toLowerCase() === k) return { cat: v.cat, nome: v.nome };
+  return { cat, nome: String(i.nome) };
+}
+function applyAI(r) {
+  const az = r.azione, peso = +r.peso_g > 0 ? +r.peso_g : az === 'importa' && +r.peso_originale_g > 0 ? Math.round(+r.peso_originale_g) : (total(S.cur.lines) || 1000);
+  if (az === 'carica') S.orig = null;
+  const extra = [];
+  if (r.servizio === 'vetrina' || r.servizio === 'freezer') { S.cur.serv = r.servizio; $('#serv').value = r.servizio; }
+  if (az === 'alimenti' || ((az === 'crea' || az === 'modifica') && !(r.ingredienti || []).length)) {
+    (r.nuovi_alimenti || []).forEach(n => {
+      const cat = ORDER.includes(n.cat) && n.cat !== 'tri' ? n.cat : 'pri', k = keyOf(cat, n.nome);
+      if (IM.has(k) && !S.pend[k]) return;
+      const d = { cat, nome: String(n.nome).trim(), nuovo: true, foto: true };
+      E.CATS[cat].campi.forEach(f => { if (f === 'liq') d.liq = !!n.liq; else if (n[f] != null && !isNaN(+n[f])) d[f] = +n[f]; else if (f !== 'min' && f !== 'max') d[f] = 0; });
+      S.pend[k] = d;
+    });
+    refreshIng();
+  }
+  if (az === 'carica') {
+    const rec = recipes().find(x => x.id === r.ricetta_id);
+    if (rec) { loadRecipe(rec, peso); }
+    else extra.push('Non ho trovato la ricetta indicata.');
+  } else if (az === 'crea' || az === 'modifica' || az === 'importa') {
+    (r.nuovi_alimenti || []).forEach(n => {
+      const cat = ORDER.includes(n.cat) && n.cat !== 'tri' ? n.cat : 'pri', k = keyOf(cat, n.nome);
+      if (IM.has(k) && !S.pend[k]) return;
+      const d = { cat, nome: String(n.nome).trim(), nuovo: true, ...(r._foto ? { foto: true } : {}) };
+      E.CATS[cat].campi.forEach(f => { if (f === 'liq') d.liq = !!n.liq; else if (n[f] != null && !isNaN(+n[f])) d[f] = +n[f]; else if (f !== 'min' && f !== 'max') d[f] = 0; });
+      S.pend[k] = d;
+    });
+    refreshIng();
+    const lines = (r.ingredienti || []).filter(i => i && i.nome && +i.g_per_kg > 0).map(i => ({ ...matchLine(i), g: rnd(+i.g_per_kg * peso / 1000), gusto: !!i.gusto }));
+    if (lines.length) {
+      const sum = total(lines);
+      S.cur = { id: az === 'modifica' ? S.cur.id : null, nome: r.nome_ricetta || S.cur.nome, profilo: prof(r.profilo).id, note: S.cur.note, peso, lines, serv: S.cur.serv };
+      if (Math.abs(sum - peso) > 1) scaleTo(peso);
+      S.orig = null;
+      if (az === 'importa') {
+        S.orig = { lines: S.cur.lines.map(l => ({ ...l })), off: offOf(calc()) };
+        if (!S.orig.off.length) extra.push('La ricetta originale è già dentro i limiti del profilo.');
+      }
+      if (offOf(calc()).length && !S.cur.lines.some(l => l.cat !== 'tri' && !find(l.cat, l.nome))) { autoBalance(); if (helpedMsg()) extra.push(helpedMsg()); }
+    }
+  }
+  let panN = 0;
+  (r.dispensa || []).forEach(i => { if (!i || !i.nome) return; const m = matchLine(i); const k = keyOf(m.cat, m.nome); if (IM.has(k)) { if (S.pend[k]) S.pend[k].foto = true; else { if (!hasPan(k)) panN++; setPan(k, true); } } });
+  if (panN) extra.push(panN === 1 ? 'Ho segnato un alimento nella tua dispensa.' : 'Ho segnato ' + panN + ' alimenti nella tua dispensa.');
+  const txt = [r.risposta || 'Fatto.', ...extra].join(' ');
+  const msg = pushMsg('a', txt, Array.isArray(r.consigli) ? r.consigli.slice(0, 3) : []);
+  if (Array.isArray(r.opzioni) && r.opzioni.length) { msg.opts = r.opzioni.slice(0, 4).map(String); renderChat(); }
+  const off = S.cur.lines.length ? offOf(calc()) : [];
+  S.offAfter = off.length ? off.map(c => c.nome + (c.stato === 'basso' ? ' basso' : ' alto')).join(', ') : null;
+  render();
+}
+function pushMsg(role, text, tips) { const m = { role, text, tips }; S.chat.push(m); renderChat(); return m; }
+function dropMsg(m) { S.chat = S.chat.filter(x => x !== m); renderChat(); }
+function renderChat() {
+  const last = S.chat.length - 1;
+  $('#chat').innerHTML = S.chat.map((m, i) => '<li class="' + m.role + '">' + h(m.text) + (m.tips && m.tips.length ? '<ul>' + m.tips.map(t => '<li>' + h(t) + '</li>').join('') + '</ul>' : '') +
+    (m.opts && i === last ? '<div class="opts">' + m.opts.map(o => '<button data-opt="' + h(o) + '">' + h(o) + '</button>').join('') + '</div>' : '') + '</li>').join('');
+  const li = $('#chat').lastElementChild; if (li && S.view === 'assistente') li.scrollIntoView({ block: 'nearest' });
+}
+
+/* ---------- immagini: vaschetta e barre ---------- */
+const LAYERS = [['acq', 'Acqua', '#bfe0ef'], ['zuc', 'Zuccheri', '#f4d58d'], ['gra', 'Grassi', '#e39b55'], ['slng', 'SLNG', '#b7d48c'], ['alt', 'Altri solidi', '#7b4b3a']];
+function tub(m) {
+  const v = { zuc: m.zuc || 0, gra: m.gra || 0, slng: m.slng || 0, alt: m.alt || 0 }; v.acq = Math.max(0, 1 - (m.sol || 0));
+  let y = 150, parts = '';
+  const top = 30, bot = 150, H = bot - top;
+  for (const [k, , col] of LAYERS) {
+    const hh = v[k] * H; if (hh <= 0.2) continue;
+    const y1 = y - hh, w = yy => 60 + ((yy - top) / H) * -10;
+    parts += `<path d="M${100 - w(y)} ${y} L${100 + w(y)} ${y} L${100 + w(y1)} ${y1} L${100 - w(y1)} ${y1} Z" fill="${col}"/>`;
+    y = y1;
+  }
+  return `<svg viewBox="0 0 200 175" role="img" aria-label="Composizione della miscela"><defs><clipPath id="cp"><path d="M40 30 L160 30 L150 150 L50 150 Z"/></clipPath></defs>
+  <ellipse cx="100" cy="160" rx="72" ry="8" fill="currentColor" opacity=".08"/>
+  <g clip-path="url(#cp)">${parts}<rect x="40" y="30" width="18" height="120" fill="#fff" opacity=".25"/></g>
+  <path d="M34 26 L166 26 L154 152 L46 152 Z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" opacity=".55"/>
+  <path d="M30 26 L170 26" stroke="currentColor" stroke-width="5" stroke-linecap="round" opacity=".55"/></svg>`;
+}
+function legend(m) {
+  const v = { acq: Math.max(0, 1 - (m.sol || 0)), zuc: m.zuc, gra: m.gra, slng: m.slng, alt: m.alt };
+  return '<div class="legend">' + LAYERS.map(([k, n, c]) => `<div><i style="background:${c}"></i>${n}<b>${pc(v[k])}</b></div>`).join('') + '</div>';
+}
+function gauges(r) {
+  const lab = { basso: 'Aggiungi', alto: 'Togli', ok: 'OK', na: '' };
+  return '<div class="gauges">' + r.checks.filter(c => c.v != null && c.min != null).map(c => {
+    const span = Math.max(c.max - c.min, Math.abs(c.max) * 0.2, 1e-4), lo = Math.min(c.min - span, c.v), hi = Math.max(c.max + span, c.v);
+    const p = x => ((x - lo) / (hi - lo)) * 100;
+    return `<div class="gz"><span>${h(c.nome)}${c.liq ? '*' : ''}</span><div class="tr" title="min ${c.pct ? pc(c.min) : nf(c.min)} – max ${c.pct ? pc(c.max) : nf(c.max)}"><div class="bd" style="left:${p(c.min)}%;width:${p(c.max) - p(c.min)}%"></div><div class="mk" style="left:${p(c.v)}%"></div></div><span class="v">${c.pct ? pc(c.v, c.k === 'neu' ? 2 : 1) : nf(c.v)}</span><span class="st ${c.stato}">${lab[c.stato]}</span></div>`;
+  }).join('') + '</div>' + (r.checks.some(c => c.liq) ? '<p class="note">* dose del neutro calcolata sui liquidi</p>' : '');
+}
+function infoBox(r) {
+  const i = r.info;
+  return `<div class="info"><div><b>${nf(i.mix, 0)} g</b><span>Peso miscela</span></div>${i.tri ? `<div><b>${nf(i.tri, 0)} g</b><span>Tritati</span></div>` : ''}
+  <div><b>${nf(i.pesoVolume, 0)} g</b><span>Peso gelato a parità di volume</span></div><div><b>${nf(i.kcal, 0)}</b><span>kcal per 100 g</span></div>
+  <div><b>${nf(i.temp)} °C</b><span>Temperatura di servizio</span></div></div>`;
+}
+
+/* ---------- vista assistente: risultato ---------- */
+function renderRes() {
+  const el = $('#res');
+  if (!S.cur.lines.length) { el.innerHTML = pendBlock() + `<div class="empty"><div style="max-width:220px;margin:0 auto 12px;color:var(--mute)">${tub({ sol: 0.38, zuc: 0.18, gra: 0.08, slng: 0.09, alt: 0.03 })}</div>Qui comparirà la ricetta bilanciata.<br>Puoi anche partire da <a href="#ricette">una ricetta salvata</a>.</div>`; return; }
+  const r = calc(), t = r.info.tot, miss = S.cur.lines.filter((l, i) => r.ingChecks[i].manca);
+  el.innerHTML = `<div class="rhead"><div><h2>${h(S.cur.nome)}</h2><p class="note">${h(prof(S.cur.profilo).nome)} · ${nf(t, 0)} g totali${S.cur.serv === 'freezer' ? ' · freezer −18 °C' : ''}${S.cur.id ? '' : ' · non ancora salvata'}</p></div></div>
+  <div class="pic"><div>${tub(r.m)}</div>${legend(r.m)}</div>
+  ${gauges(r)}
+  <table><thead><tr><th>Ingrediente</th><th class="n">Grammi</th><th class="n">%</th></tr></thead><tbody>
+  ${S.cur.lines.map((l, i) => `<tr><td>${h(l.nome)} ${l.gusto ? '<span class="tag g">gusto</span>' : ''}${S.pend[keyOf(l.cat, l.nome)] ? ' <span class="tag new">nuovo</span>' : ''}${r.ingChecks[i].manca ? ' <span class="tag new">non nel database</span>' : ''}</td><td class="n">${nf(l.g, l.g < 20 ? 1 : 0)}</td><td class="n">${pc(r.ingChecks[i].pct)}</td></tr>`).join('')}
+  </tbody></table>
+  ${infoBox(r)}
+  ${cmpBlock()}
+  ${pendBlock()}
+  ${miss.length ? `<div class="warn">Non trovo nel database: ${miss.map(l => h(l.nome)).join(', ')}. Aggiungili dalla scheda Ingredienti o chiedi all'assistente.</div>` : ''}
+  ${S.offAfter ? `<div class="warn">Ancora fuori dai limiti: ${h(S.offAfter)}.<div class="actions"><button class="small" data-a="fix">Chiedi come correggere</button></div></div>` : ''}
+  <div class="actions"><button data-a="bal">Ribilancia</button><button data-a="open">Apri nel bilanciatore</button><button class="pri" data-a="save">${S.cur.id ? 'Salva modifiche' : 'Salva ricetta'}</button><button data-a="xls">Esporta Excel</button></div>`;
+}
+
+function cmpBlock() {
+  if (!S.orig) return '';
+  const names = [...new Set([...S.orig.lines, ...S.cur.lines].map(l => l.cat + '|' + l.nome))];
+  const g = (L, k) => L.filter(l => l.cat + '|' + l.nome === k).reduce((s, l) => s + (+l.g || 0), 0);
+  return `<div class="warn" style="border-color:var(--cocoa2)"><b>Ricetta importata: prima e dopo il bilanciamento</b>
+  ${S.orig.off.length ? `<p style="margin:6px 0">La ricetta originale era fuori su: ${S.orig.off.map(c => h(c.nome) + ' ' + (c.pct ? pc(c.v) : nf(c.v)) + (c.stato === 'basso' ? ' (basso)' : ' (alto)')).join(', ')}.</p>` : ''}
+  <table class="cmp"><thead><tr><th>Ingrediente</th><th class="n">Originale</th><th class="n">Bilanciata</th></tr></thead><tbody>
+  ${names.map(k => { const a = g(S.orig.lines, k), b = g(S.cur.lines, k), ch = Math.abs(a - b) >= Math.max(1, a * 0.03); return `<tr><td>${h(k.split('|').slice(1).join('|'))}</td><td class="n">${nf(a, a < 20 ? 1 : 0)} g</td><td class="n">${ch ? '<b>' : ''}${nf(b, b < 20 ? 1 : 0)} g${ch ? '</b>' : ''}</td></tr>`; }).join('')}
+  </tbody></table><p class="note">In grassetto le dosi cambiate. L'originale è riportata allo stesso peso totale.</p><div class="actions"><button class="small ghost" data-a="droporig">Nascondi confronto</button></div></div>`;
+}
+function pendBlock() {
+  const P = Object.entries(S.pend); if (!P.length) return '';
+  return `<div class="warn" style="margin:0 0 14px"><b>${P.length === 1 ? 'Un alimento nuovo' : P.length + ' alimenti nuovi'}</b> da controllare prima di salvarli:
+  <table style="margin-top:8px"><tbody>${P.map(([k, i]) => `<tr><td>${h(i.nome)}<br><span class="note">${CATN[i.cat]} · ${h(valsText(i))}</span></td><td class="n"><button class="small" data-pr="${h(k)}">Controlla</button></td></tr>`).join('')}</tbody></table>
+  <div class="actions"><button class="small pri" data-a="savepend">Aggiungi ${P.length === 1 ? 'al' : 'tutti al'} database</button><button class="small ghost" data-a="droppend">Scarta</button></div></div>`;
+}
+
+/* ---------- vista bilanciatore ---------- */
+function renderLines() {
+  const dl = ORDER.filter(c => c !== 'tri').map(c => `<datalist id="dl-${c}">${[...IM.values()].filter(i => i.cat === c).map(i => `<option value="${h(i.nome)}">`).join('')}</datalist>`).join('');
+  $('#b-lines').innerHTML = dl + ORDER.map(c => {
+    const rows = S.cur.lines.map((l, i) => [l, i]).filter(([l]) => l.cat === c);
+    return `<div class="cat"><h3>${CATN[c]}<button class="small ghost" data-add="${c}">+ aggiungi</button></h3>
+    ${rows.length ? '<div class="ln lnh"><span>Ingrediente</span><span style="text-align:right">Grammi</span><span class="p">%</span><span>Fisso</span><span></span></div>' : ''}
+    ${rows.map(([l, i]) => `<div class="ln" data-i="${i}"><input type="text" value="${h(l.nome)}" ${c !== 'tri' ? `list="dl-${c}"` : ''} data-f="nome" aria-label="Ingrediente"><input type="number" min="0" step="0.1" value="${l.g}" data-f="g" aria-label="Grammi"><span class="p"></span><span class="fx"><input type="checkbox" data-f="fix" ${l.fix ? 'checked' : ''} aria-label="Quantità fissa nel bilanciamento automatico"></span><button class="x ghost" data-del="${i}" aria-label="Togli">×</button></div>`).join('')}</div>`;
+  }).join('') + '<p class="note">Fisso: il bilanciamento automatico non cambia quella quantità.</p>';
+  $('#b-serv').value = S.cur.serv || 'vetrina'; $('#b-nome').value = S.cur.nome; $('#b-peso').value = Math.round(total(S.cur.lines)) || S.cur.peso;
+  $('#b-prof').innerHTML = profiles().map(p => `<option value="${p.id}" ${p.id === S.cur.profilo ? 'selected' : ''}>${h(p.nome)}</option>`).join('');
+  renderBRes();
+}
+function renderBRes() {
+  const r = calc();
+  document.querySelectorAll('#b-lines .ln[data-i]').forEach(row => {
+    const i = +row.dataset.i, ic = r.ingChecks[i]; if (!ic) return;
+    row.querySelector('.p').textContent = pc(ic.pct);
+    row.classList.toggle('miss', ic.manca);
+    row.title = ic.stato === 'alto' ? 'Sopra la dose massima consigliata' : ic.stato === 'basso' ? 'Sotto la dose minima consigliata' : '';
+  });
+  const off = offOf(r);
+  $('#b-res').innerHTML = `<div class="pic"><div>${tub(r.m)}</div>${legend(r.m)}</div>${gauges(r)}${infoBox(r)}
+  ${off.length ? `<div class="warn">Fuori dai limiti: ${off.map(c => h(c.nome) + (c.stato === 'basso' ? ' (aggiungi)' : ' (togli)')).join(', ')}</div>` : S.cur.lines.length ? '<div class="warn" style="border-color:var(--ok)">Ricetta bilanciata.</div>' : ''}
+  <label class="note" style="display:block;margin-top:14px">Appunti<textarea id="b-note" rows="2" style="width:100%;margin-top:4px">${h(S.cur.note)}</textarea></label>
+  <div class="actions"><button class="pri" data-a="bal">Bilancia automaticamente</button><button data-a="save">${S.cur.id ? 'Salva' : 'Salva ricetta'}</button>${S.cur.id ? '<button data-a="saveas">Salva come nuova</button>' : ''}<button data-a="xls">Esporta Excel</button><button class="ghost" data-a="clear">Svuota</button></div>`;
+}
+
+/* ---------- vista ricette ---------- */
+function renderRecipes() {
+  const P = profiles();
+  $('#r-f').innerHTML = [['tutte', 'Tutte'], ...P.map(p => [p.id, p.nome])].map(([id, n]) => `<button class="small" aria-pressed="${S.rf === id}" data-rf="${id}">${h(n)}</button>`).join('');
+  const q = $('#r-q').value.trim().toLowerCase();
+  const list = recipes().filter(r => (S.rf === 'tutte' || r.profilo === S.rf) && (!q || r.nome.toLowerCase().includes(q) || r.items.some(i => i.nome.toLowerCase().includes(q))));
+  $('#r-list').innerHTML = list.length ? P.filter(p => list.some(r => r.profilo === p.id)).map(p => `<h2 style="margin:22px 0 10px">${h(p.nome)}</h2><div class="cards">${list.filter(r => r.profilo === p.id).map(r => `<div class="card"><h3>${h(r.nome)} <span class="tag">${r.fonte === 'file' ? 'dal file' : r.fonte === 'tua' ? 'tua' : 'modificata'}</span></h3>
+  <p>${r.items.length} ingredienti: ${h(r.items.slice(0, 5).map(i => i.nome).join(', '))}${r.items.length > 5 ? '…' : ''}</p>${r.note ? `<p><i>${h(r.note)}</i></p>` : ''}
+  <div class="row" style="margin-top:auto"><button class="small pri" data-ro="${h(r.id)}">Apri</button><button class="small" data-rd="${h(r.id)}">Duplica</button><button class="small ghost" data-rx="${h(r.id)}">Elimina</button></div></div>`).join('')}</div>`).join('') : '<p class="empty">Nessuna ricetta trovata.</p>';
+}
+
+/* ---------- vista ingredienti ---------- */
+const HINT = { lat: 'Es. Latte intero: zuccheri 4,8%, grassi 3,6%, SLNG 8,9%', neu: 'Es. Farina di semi di carrube: altri solidi 100%, min 0,35%, max 0,55%', zuc: 'Es. Destrosio: solidi 92%, POD 0,75, PAC 1,9', pri: 'POD e PAC per grammo di alimento. Es. Pasta di pistacchio: grassi ~50%, altri solidi ~45%', fru: 'Es. Fragole: zuccheri 7%, altri solidi 3%', alc: 'Es. Rum: gradazione 40%, zuccheri 0%' };
+function valsText(i) {
+  return E.CATS[i.cat].campi.filter(f => f !== 'min' && f !== 'max').map(f => f === 'liq' ? (i.liq ? 'dose sui liquidi' : '') : (i[f] ? E.CAMPI[f].l.replace('% ', '') + ' ' + (E.CAMPI[f].pct ? pc(i[f]) : nf(i[f], 2)) : '')).filter(Boolean).join(' · ') || '–';
+}
+function renderIngredients() {
+  $('#i-f').innerHTML = [['tutte', 'Tutte'], ['dispensa', 'La mia dispensa'], ...ORDER.filter(c => c !== 'tri').map(c => [c, CATN[c]])].map(([id, n]) => `<button class="small" aria-pressed="${S.if === id}" data-if="${id}">${h(n)}</button>`).join('');
+  const q = $('#i-q').value.trim().toLowerCase();
+  const list = [...IM.values()].filter(i => (S.if === 'tutte' || i.cat === S.if || (S.if === 'dispensa' && hasPan(keyOf(i.cat, i.nome)))) && (!q || i.nome.toLowerCase().includes(q))).sort((a, b) => a.nome.localeCompare(b.nome, 'it'));
+  $('#i-tab').innerHTML = `<thead><tr><th>Ce l'ho</th><th>Alimento</th><th>Categoria</th><th>Valori</th><th class="n">Dose min–max</th><th></th></tr></thead><tbody>` +
+    list.map(i => `<tr><td class="pan"><input type="checkbox" data-pan="${h(keyOf(i.cat, i.nome))}" ${hasPan(keyOf(i.cat, i.nome)) ? 'checked' : ''} aria-label="Ce l'ho: ${h(i.nome)}"></td><td>${h(i.nome)} ${i.fonte !== 'file' ? `<span class="tag ${i.fonte === 'nuovo' ? 'new' : ''}">${h(i.fonte)}</span>` : ''}</td><td>${CATN[i.cat]}</td><td>${h(valsText(i))}</td><td class="n">${i.min || i.max ? pc(i.min || 0, 2) + ' – ' + pc(i.max || 0, 2) : '–'}</td>
+    <td><div class="row"><button class="small" data-ie="${h(keyOf(i.cat, i.nome))}">Modifica</button><button class="small ghost" data-ix="${h(keyOf(i.cat, i.nome))}">Elimina</button></div></td></tr>`).join('') + '</tbody>';
+  if (!list.length) $('#i-tab').innerHTML += '<tbody><tr><td colspan="6" class="empty">Nessun alimento. Puoi aggiungerlo con "Nuovo alimento".</td></tr></tbody>';
+}
+function openForm(ing) {
+  S.edit = ing ? { ...ing, _k: keyOf(ing.cat, ing.nome) } : { cat: S.if !== 'tutte' ? S.if : 'pri', nome: '' };
+  drawForm(); $('#i-form').hidden = false; $('#i-form').scrollIntoView({ block: 'nearest' });
+}
+function drawForm() {
+  const e = S.edit, c = e.cat;
+  $('#i-form').innerHTML = `<h2>${e._k ? 'Modifica alimento' : 'Nuovo alimento'}</h2><p class="note">${HINT[c]}</p>
+  <div class="form"><label>Categoria<select id="f-cat">${ORDER.filter(x => x !== 'tri').map(x => `<option value="${x}" ${x === c ? 'selected' : ''}>${CATN[x]}</option>`).join('')}</select></label>
+  <label style="grid-column:span 2">Nome<input id="f-nome" value="${h(e.nome)}"></label>
+  ${E.CATS[c].campi.map(f => E.CAMPI[f].bool ? `<label>Dose sui liquidi<select id="f-${f}"><option value="">No</option><option value="x" ${e.liq ? 'selected' : ''}>Sì</option></select></label>`
+    : `<label>${E.CAMPI[f].l}<input id="f-${f}" type="number" step="any" inputmode="decimal" value="${e[f] != null && e[f] !== '' ? +(E.CAMPI[f].pct ? (e[f] * 100).toFixed(4) : e[f]) : ''}"></label>`).join('')}</div>
+  <div class="actions"><button class="pri" id="f-save">Salva</button><button id="f-photo" ${S.imgMax ? '' : 'hidden'}>Leggi dalla foto dell'etichetta</button><input type="file" id="f-ph" accept="image/*" hidden><button id="f-ai">Stima i valori con l'assistente</button><button class="ghost" id="f-cancel">Annulla</button><span class="note" id="f-msg"></span></div>`;
+}
+function readForm() {
+  const c = $('#f-cat').value, d = { cat: c, nome: $('#f-nome').value.trim() };
+  E.CATS[c].campi.forEach(f => {
+    if (E.CAMPI[f].bool) { d.liq = $('#f-' + f).value === 'x'; return; }
+    const v = $('#f-' + f).value; if (v === '') { if (f !== 'min' && f !== 'max') d[f] = 0; return; }
+    d[f] = E.CAMPI[f].pct ? +v / 100 : +v;
+  });
+  return d;
+}
+async function estimate() {
+  const d = readForm(); if (!d.nome) return ($('#f-msg').textContent = 'Scrivi prima il nome.');
+  if (!sampleFn) return ($('#f-msg').textContent = 'Assistente non disponibile in questa vista.');
+  $('#f-msg').textContent = 'Stimo i valori…';
+  try {
+    const ex = [...IM.values()].filter(i => i.cat === d.cat).slice(0, 8).map(i => i.nome + ': ' + JSON.stringify(Object.fromEntries(E.CATS[d.cat].campi.map(f => [f, i[f] ?? null])))).join('\n');
+    const out = await sampleFn.json(`Stima i valori di composizione per il gelato dell'alimento "${d.nome}" nella categoria "${CATN[d.cat]}". Rispondi SOLO con JSON con i campi ${E.CATS[d.cat].campi.join(', ')}${d.cat === 'neu' ? ' (liq booleano)' : ''} e "nota" (una frase sulla fonte o l'incertezza). Percentuali come frazioni (0.12 = 12%); POD e PAC coefficienti per grammo (saccarosio 1 e 1). min e max sono le dosi consigliate sul totale della miscela (null se non serve). Esempi dello stesso database:\n${ex}`, { modelTier: 'default' });
+    E.CATS[d.cat].campi.forEach(f => { if (out[f] != null) d[f] = f === 'liq' ? !!out[f] : +out[f]; });
+    S.edit = { ...S.edit, ...d }; drawForm(); $('#f-msg').textContent = 'Valori stimati: controllali. ' + (out.nota || '');
+  } catch (e) { $('#f-msg').textContent = 'Stima non riuscita.'; }
+}
+function saveForm() {
+  const d = readForm(); if (!d.nome) return ($('#f-msg').textContent = 'Il nome è obbligatorio.');
+  const k = keyOf(d.cat, d.nome);
+  if (S.edit._k && S.edit._k !== k && !S.pend[S.edit._k]) Store.put('ing', S.edit._k, null);
+  else if (!S.edit._k && IM.has(k) && !S.pend[k]) return ($('#f-msg').textContent = 'Esiste già un alimento con questo nome in questa categoria.');
+  const wasPhoto = (S.pend[k] && S.pend[k].foto) || (S.edit._k && S.pend[S.edit._k] && S.pend[S.edit._k].foto) || S.edit.foto;
+  delete S.pend[k]; if (S.edit._k) delete S.pend[S.edit._k];
+  Store.put('ing', k, d); if (wasPhoto) setPan(k, true);
+  if (S.edit._k && S.edit._k !== k) S.cur.lines.forEach(l => { if (keyOf(l.cat, l.nome) === S.edit._k) { l.cat = d.cat; l.nome = d.nome; } });
+  refreshIng(); $('#i-form').hidden = true; S.edit = null; toast('Alimento "' + d.nome + '" salvato'); render();
+}
+
+async function readLabel(file) {
+  if (!sampleFn) return ($('#f-msg').textContent = 'Assistente non disponibile in questa vista.');
+  $('#f-msg').textContent = 'Leggo l\'etichetta…';
+  try {
+    const blob = await toJpeg(file), cur = readForm();
+    const out = await sampleFn.json(`Leggi l'etichetta nutrizionale nella foto e trasformala in un alimento del database del gelatiere. Rispondi SOLO con JSON: {"cat": "lat"|"neu"|"zuc"|"pri"|"fru"|"alc", "nome": string, i campi della categoria, "nota": string}. Campi per categoria: lat {zuc,gra,slng,alt,min,max}; neu {zuc,pac,gra,slng,alt,liq,min,max}; zuc {sol,pod,pac,min,max}; pri {zuc,gra,slng,alt,pod,pac,min,max}; fru {zuc,alt,min,max}; alc {zuc,grad,min,max}.
+Categoria scelta finora dal gelatiere: ${cur.cat}${cur.nome ? ', nome: ' + cur.nome : ''} (cambiala solo se l'etichetta mostra chiaramente un'altra categoria).
+` + RULES.slice(RULES.indexOf('11. LETTURA'), RULES.indexOf('12. Se SOLO')) + `
+In "nota" di' in una frase cosa hai letto e cosa hai stimato (per esempio l'umidità). Se l'etichetta non si legge, metti i campi a null e spiegalo in nota.`, { images: [blob], modelTier: 'complex' });
+    const cat = ORDER.includes(out.cat) && out.cat !== 'tri' ? out.cat : cur.cat;
+    const d = { cat, nome: out.nome || cur.nome, foto: true };
+    E.CATS[cat].campi.forEach(f => { if (out[f] != null) d[f] = f === 'liq' ? !!out[f] : +out[f]; });
+    S.edit = { ...S.edit, ...d }; drawForm(); $('#f-msg').textContent = 'Valori letti dalla foto: controllali e salva. ' + (out.nota || '');
+  } catch (e) { $('#f-msg').textContent = e && e.code === 'not_granted' ? 'Serve il consenso per usare l\'assistente.' : 'Lettura non riuscita: prova con una foto più nitida.'; }
+}
+
+/* ---------- foto ---------- */
+async function toJpeg(file) {
+  try {
+    const bmp = await createImageBitmap(file), sc = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * sc); c.height = Math.round(bmp.height * sc);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    return await new Promise(ok => c.toBlob(b => ok(b || file), 'image/jpeg', 0.85));
+  } catch (e) { return file; }
+}
+function drawThumbs() {
+  S.imgs.forEach(i => { if (!i.url) i.url = URL.createObjectURL(i.blob); });
+  $('#thumbs').innerHTML = S.imgs.map((i, n) => `<figure><img src="${i.url}" alt="Foto ${n + 1}"><button data-rmimg="${n}" aria-label="Togli la foto">×</button></figure>`).join('');
+}
+
+/* ---------- vista profili ---------- */
+const PK = [['zuc', 'Zuccheri', 1], ['gra', 'Grassi', 1], ['slng', 'SLNG', 1], ['alt', 'Altri solidi', 1], ['sol', 'Solidi totali', 1], ['pod', 'POD', 1], ['pac', 'PAC', 0], ['fru', 'Frutta', 1], ['alc', 'Alcolici', 1], ['ovr', 'Overrun', 1], ['tri', 'Alimenti tritati', 1]];
+function renderProfiles() {
+  $('#p-f').innerHTML = profiles().map(p => `<button class="small" aria-pressed="${S.pf === p.id}" data-pf="${p.id}">${h(p.nome)}</button>`).join('');
+  const p = prof(S.pf), v = (x, pct) => +(pct ? (x * 100).toFixed(3) : x);
+  $('#p-tab').innerHTML = `<thead><tr><th>Parametro</th><th class="n">Minimo</th><th class="n">Massimo</th></tr></thead><tbody>` + PK.map(([k, n, pct]) =>
+    `<tr><td>${n}${pct ? ' (%)' : ''}</td><td class="n"><input type="number" step="any" data-pk="${k}" data-pi="0" value="${v(p.t[k][0], pct)}" style="width:110px;text-align:right"></td><td class="n"><input type="number" step="any" data-pk="${k}" data-pi="1" value="${v(p.t[k][1], pct)}" style="width:110px;text-align:right"></td></tr>`).join('') + '</tbody>';
+}
+
+/* ---------- export Excel ---------- */
+let xlsxP = null;
+const loadXLSX = () => xlsxP || (xlsxP = new Promise((ok, ko) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = () => ok(window.XLSX); s.onerror = ko; document.head.appendChild(s); }));
+const safeName = s => String(s).replace(/[^\p{L}\p{N} ._-]/gu, '').trim() || 'Ricetta';
+async function exportXLS() {
+  const dl = (await use('downloads')) || (window.claude ? null : { save: async ({ filename, data }) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data])); a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); return { status: 'saved' }; } });
+  if (!dl) return toast('Il download non è disponibile in questa vista');
+  let X; try { X = await loadXLSX(); } catch (e) { return toast('Non riesco a caricare il generatore Excel'); }
+  const r = calc(), wb = X.utils.book_new();
+  const rows = [['Ricetta', S.cur.nome], ['Profilo', prof(S.cur.profilo).nome], [], ['Categoria', 'Ingrediente', 'Grammi', '% sul totale']];
+  S.cur.lines.forEach((l, i) => rows.push([CATN[l.cat], l.nome, +l.g, +(r.ingChecks[i].pct * 100).toFixed(2)]));
+  rows.push([], ['', 'Totale', Math.round(r.info.tot)]);
+  if (S.cur.note) rows.push([], ['Appunti', S.cur.note]);
+  X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(rows), 'Ricetta');
+  const ch = [['Parametro', 'Valore', 'Minimo', 'Massimo', 'Stato']];
+  r.checks.filter(c => c.v != null).forEach(c => ch.push([c.nome, c.pct ? +(c.v * 100).toFixed(2) + '%' : +c.v.toFixed(2), c.min == null ? '' : c.pct ? +(c.min * 100).toFixed(2) + '%' : c.min, c.max == null ? '' : c.pct ? +(c.max * 100).toFixed(2) + '%' : c.max, { ok: 'OK', basso: 'Aggiungi', alto: 'Togli', na: '' }[c.stato]]));
+  ch.push([], ['Peso miscela (g)', Math.round(r.info.mix)], ['Peso gelato a parità di volume (g)', Math.round(r.info.pesoVolume)], ['kcal per 100 g', Math.round(r.info.kcal)], ['Temperatura di servizio (°C)', +r.info.temp.toFixed(1)]);
+  X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(ch), 'Bilanciamento');
+  const all = [['Categoria', 'Alimento', '% Zuccheri', '% Grassi', '% SLNG', '% Altri solidi', '% Solidi', 'POD', 'PAC', '% Gradazione', 'Dose sui liquidi', '% Min', '% Max']];
+  [...IM.values()].sort((a, b) => ORDER.indexOf(a.cat) - ORDER.indexOf(b.cat) || a.nome.localeCompare(b.nome, 'it')).forEach(i => all.push([CATN[i.cat], i.nome, ...['zuc', 'gra', 'slng', 'alt', 'sol'].map(f => i[f] != null ? +(i[f] * 100).toFixed(3) : ''), i.pod ?? '', i.pac ?? '', i.grad != null ? +(i.grad * 100).toFixed(1) : '', i.liq ? 'x' : '', i.min ? +(i.min * 100).toFixed(3) : '', i.max ? +(i.max * 100).toFixed(3) : '']));
+  X.utils.book_append_sheet(wb, X.utils.aoa_to_sheet(all), 'Ingredienti');
+  const buf = X.write(wb, { bookType: 'xlsx', type: 'array' });
+  try { await dl.save({ filename: safeName(S.cur.nome) + '.xlsx', data: new Uint8Array(buf) }); } catch (e) { if (e.code !== 'declined') toast('Download non riuscito'); }
+}
+
+/* ---------- utilità UI ---------- */
+function toast(m) { pushOrNote(m); }
+function pushOrNote(m) { const n = $('#store'); const old = n.dataset.base || n.textContent; n.dataset.base = old; n.textContent = m; clearTimeout(pushOrNote.t); pushOrNote.t = setTimeout(() => { n.textContent = n.dataset.base; }, 3500); }
+function confirmBox(t, m, okLabel) {
+  return new Promise(res => {
+    $('#dlg-t').textContent = t; $('#dlg-m').textContent = m;
+    $('#dlg-a').innerHTML = `<button class="pri" value="1">${h(okLabel)}</button><button value="">Annulla</button>`;
+    $('#dlg-a').onclick = e => { const b = e.target.closest('button'); if (!b) return; $('#dlg').close(); res(!!b.value); };
+    $('#dlg').showModal();
+  });
+}
+function go(v) { S.view = v; if (location.hash !== '#' + v) history.replaceState(null, '', '#' + v); render(); window.scrollTo(0, 0); }
+function render() {
+  document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + S.view));
+  document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-current', b.dataset.v === S.view));
+  if (S.view === 'assistente') { renderRes(); renderChat(); }
+  if (S.view === 'bilanciatore') renderLines();
+  if (S.view === 'ricette') renderRecipes();
+  if (S.view === 'ingredienti') renderIngredients();
+  if (S.view === 'profili') renderProfiles();
+}
+
+/* ---------- eventi ---------- */
+$('#nav').onclick = e => { const b = e.target.closest('button'); if (b) go(b.dataset.v); };
+window.addEventListener('hashchange', () => { const v = location.hash.slice(1); if (['assistente', 'bilanciatore', 'ricette', 'ingredienti', 'profili'].includes(v) && v !== S.view) { S.view = v; render(); } });
+$('#send').onclick = () => ask($('#q').value);
+$('#q').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask($('#q').value); } });
+$('#cam').onclick = () => $('#ph').click();
+$('#imp-go').onclick = () => {
+  const t = $('#imp-t').value.trim(), p = +$('#imp-p').value;
+  if (!t && !S.imgs.length) { $('#imp-t').focus(); return; }
+  ask('Importa e ribilancia questa ricetta' + (p > 0 ? ' per ' + p + ' g totali' : '') + (t ? ':\n' + t : ' dalla foto allegata.'));
+  $('#imp-t').value = ''; $('#imp').open = false;
+};
+$('#ph').onchange = async e => {
+  const files = [...e.target.files].slice(0, Math.max(1, S.imgMax - S.imgs.length)); e.target.value = '';
+  for (const f of files) S.imgs.push({ blob: await toJpeg(f) });
+  drawThumbs(); $('#q').focus();
+};
+$('#onlypan').onchange = e => { try { localStorage.setItem('gelato-onlypan', e.target.checked ? '1' : ''); } catch (x) {} };
+$('#serv').onchange = e => { S.cur.serv = e.target.value; renderRes(); };
+$('#b-serv').onchange = e => { S.cur.serv = e.target.value; $('#serv').value = e.target.value; renderBRes(); };
+$('#newchat').onclick = () => { S.chat = []; S.offAfter = null; renderChat(); };
+$('#mic').onclick = () => {
+  if (!dict) return;
+  if (dict.active()) { dict.stop().then(() => ask($('#q').value)); return; }
+  $('#q').value = '';
+  dict.start({ language: 'it' }).catch(e => {
+    $('#micnote').textContent = e.code === 'not_granted' ? 'Dettatura non consentita: puoi scrivere.' : e.code === 'unavailable' ? 'Dettatura non disponibile qui.' : '';
+    if (e.code === 'not_granted' || e.code === 'unavailable') $('#mic').hidden = true;
+  });
+};
+document.addEventListener('click', async e => {
+  const t = e.target.closest('[data-opt],[data-pr],[data-rmimg],[data-a],[data-add],[data-del],[data-ro],[data-rd],[data-rx],[data-rf],[data-if],[data-ie],[data-ix],[data-pf]');
+  if (!t) return;
+  const d = t.dataset;
+  if (d.opt) { ask(d.opt); return; }
+  if (d.rmimg !== undefined) { const [x] = S.imgs.splice(+d.rmimg, 1); if (x && x.url) URL.revokeObjectURL(x.url); drawThumbs(); return; }
+  if (d.pr) { go('ingredienti'); openForm(S.pend[d.pr]); return; }
+  if (d.a === 'droporig') { S.orig = null; render(); }
+  if (d.a === 'droppend') { S.pend = {}; refreshIng(); render(); }
+  if (d.a === 'bal') { if (S.cur.lines.length && !offOf(calc()).length) { toast('La ricetta è già bilanciata'); S.offAfter = null; render(); } else if (autoBalance()) { const off = offOf(calc()); S.offAfter = off.length ? off.map(c => c.nome + (c.stato === 'basso' ? ' basso' : ' alto')).join(', ') : null; toast(helpedMsg() || (off.length ? 'Bilanciata il più possibile' : 'Ricetta bilanciata')); render(); } }
+  if (d.a === 'open') go('bilanciatore');
+  if (d.a === 'save') saveRecipe(false);
+  if (d.a === 'saveas') saveRecipe(true);
+  if (d.a === 'xls') exportXLS();
+  if (d.a === 'clear' && await confirmBox('Svuotare il bilanciatore?', 'Le modifiche non salvate andranno perse.', 'Svuota')) { S.cur = { id: null, nome: 'Nuova ricetta', profilo: S.cur.profilo, note: '', peso: 1000, lines: [], serv: S.cur.serv }; S.orig = null; render(); }
+  if (d.a === 'savepend') { savePending(); toast('Alimenti aggiunti al database'); render(); }
+  if (d.a === 'fix') { go('assistente'); ask('Dopo il bilanciamento automatico restano fuori: ' + S.offAfter + '. Correggi la ricetta corrente aggiungendo o sostituendo ingredienti.'); }
+  if (d.add) { S.cur.lines.push({ cat: d.add, nome: '', g: 0 }); renderLines(); const rows = document.querySelectorAll(`#b-lines .ln[data-i="${S.cur.lines.length - 1}"] input`); rows[0] && rows[0].focus(); }
+  if (d.del !== undefined) { S.cur.lines.splice(+d.del, 1); renderLines(); }
+  if (d.ro) { const r = recipes().find(x => x.id === d.ro); if (r) { loadRecipe(r, r.peso || 1000); S.offAfter = null; S.orig = null; go('bilanciatore'); } }
+  if (d.rd) { const r = recipes().find(x => x.id === d.rd); if (r) { const c = { ...r, id: 'u' + Date.now().toString(36), nome: r.nome + ' (copia)' }; delete c.fonte; Store.put('rec', c.id, c); renderRecipes(); toast('Copia creata'); } }
+  if (d.rx) { const r = recipes().find(x => x.id === d.rx); if (r && await confirmBox('Eliminare "' + r.nome + '"?', 'La ricetta sparisce dall\'elenco. Il tuo file Excel non viene toccato.', 'Elimina')) { Store.put('rec', r.id, null); if (S.cur.id === r.id) S.cur.id = null; renderRecipes(); } }
+  if (d.rf) { S.rf = d.rf; renderRecipes(); }
+  if (d.if) { S.if = d.if; renderIngredients(); }
+  if (d.ie) { const i = IM.get(d.ie); if (i) openForm(i); }
+  if (d.ix) { const i = IM.get(d.ix); if (i && await confirmBox('Eliminare "' + i.nome + '"?', 'Le ricette che lo usano lo segnaleranno come mancante.', 'Elimina')) { if (S.pend[d.ix]) delete S.pend[d.ix]; else Store.put('ing', d.ix, null); refreshIng(); renderIngredients(); } }
+  if (d.pf) { S.pf = d.pf; renderProfiles(); }
+});
+$('#b-lines').addEventListener('input', e => {
+  const row = e.target.closest('.ln[data-i]'); if (!row) return; const l = S.cur.lines[+row.dataset.i], f = e.target.dataset.f;
+  if (f === 'g') { l.g = +e.target.value || 0; $('#b-peso').value = Math.round(total(S.cur.lines)); S.cur.peso = total(S.cur.lines); renderBRes(); }
+  if (f === 'fix') l.fix = e.target.checked;
+});
+$('#b-lines').addEventListener('change', e => {
+  const row = e.target.closest('.ln[data-i]'); if (!row) return; const l = S.cur.lines[+row.dataset.i];
+  if (e.target.dataset.f === 'nome') { l.nome = e.target.value.trim(); renderBRes(); }
+});
+$('#b-nome').oninput = e => { S.cur.nome = e.target.value; };
+$('#b-prof').onchange = e => { S.cur.profilo = e.target.value; renderBRes(); };
+$('#b-scala').onclick = () => { const p = +$('#b-peso').value; if (p > 0) { scaleTo(p); renderLines(); } };
+$('#b-res').addEventListener('input', e => { if (e.target.id === 'b-note') S.cur.note = e.target.value; });
+$('#i-tab').addEventListener('change', e => { const k = e.target.dataset.pan; if (k) { setPan(k, e.target.checked); if (S.if === 'dispensa') renderIngredients(); } });
+$('#r-q').oninput = renderRecipes; $('#i-q').oninput = renderIngredients;
+$('#r-new').onclick = () => { S.cur = { id: null, nome: 'Nuova ricetta', profilo: S.rf !== 'tutte' ? S.rf : 'Gelato', note: '', peso: 1000, lines: [], serv: S.cur.serv }; go('bilanciatore'); };
+$('#i-new').onclick = () => openForm(null);
+$('#i-form').addEventListener('click', e => { if (e.target.id === 'f-photo') $('#f-ph').click(); if (e.target.id === 'f-save') saveForm(); if (e.target.id === 'f-cancel') { $('#i-form').hidden = true; S.edit = null; } if (e.target.id === 'f-ai') estimate(); });
+$('#i-form').addEventListener('change', e => { if (e.target.id === 'f-ph' && e.target.files[0]) { readLabel(e.target.files[0]); e.target.value = ''; return; } if (e.target.id === 'f-cat') { S.edit = { ...S.edit, nome: $('#f-nome').value, cat: e.target.value }; drawForm(); } });
+$('#p-tab').addEventListener('change', e => {
+  const k = e.target.dataset.pk; if (!k) return; const p = prof(S.pf), t = JSON.parse(JSON.stringify(p.t)), pct = PK.find(x => x[0] === k)[2];
+  t[k][+e.target.dataset.pi] = pct ? (+e.target.value || 0) / 100 : +e.target.value || 0;
+  Store.put('prof', p.id, { t }); toast('Profilo aggiornato');
+});
+$('#p-reset').onclick = async () => { if (await confirmBox('Ripristinare il profilo?', 'Tornano i minimi e i massimi del tuo file Excel.', 'Ripristina')) { Store.put('prof', S.pf, null); renderProfiles(); } };
+
+/* ---------- fuori da claude.ai: dettatura del browser e assistente tramite server ---------- */
+function browserDictation() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition; if (!SR || window.claude) return null;
+  let rec = null, on = false; const H = { p: [], f: [], s: [] }, emit = (k, v) => H[k].forEach(fn => fn(v));
+  return {
+    start() { return new Promise((ok, ko) => {
+      rec = new SR(); rec.lang = 'it-IT'; rec.continuous = true; rec.interimResults = true;
+      rec.onstart = () => { on = true; emit('s', { state: 'listening' }); ok(); };
+      rec.onresult = e => { let part = ''; for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) emit('f', { text: ' ' + t.trim() }); else part += t; } emit('p', { text: part }); };
+      rec.onerror = e => { if (!on) ko({ code: e.error === 'not-allowed' ? 'not_granted' : 'unavailable' }); };
+      rec.onend = () => { on = false; emit('s', { state: 'idle', reason: 'stopped' }); if (rec._done) rec._done(); };
+      emit('s', { state: 'starting' }); rec.start();
+    }); },
+    stop() { return new Promise(ok => { if (!rec || !on) return ok(); rec._done = ok; rec.stop(); }); },
+    active: () => on,
+    onPartial: fn => (H.p.push(fn), () => {}), onFinal: fn => (H.f.push(fn), () => {}), onState: fn => (H.s.push(fn), () => {}),
+  };
+}
+function serverSample() {
+  const url = window.GELATO_CONFIG && window.GELATO_CONFIG.aiEndpoint; if (!url || window.claude) return null;
+  const toData = b => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(b); });
+  const call = async (prompt, o = {}) => {
+    const images = o.images ? await Promise.all(o.images.map(toData)) : [];
+    const res = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt, images, tier: o.modelTier || 'default' }) });
+    if (res.status === 429) throw { code: 'rate_limited' };
+    if (!res.ok) throw { code: 'unavailable', message: 'HTTP ' + res.status };
+    return res.json();
+  };
+  const f = async (p, o) => { const r = await call(p, o); return { text: typeof r.text === 'string' ? r.text : JSON.stringify(r) }; };
+  f.json = async (p, o) => { const r = await call(p, o); if (typeof r.text === 'string') return JSON.parse(r.text.slice(r.text.indexOf('{'), r.text.lastIndexOf('}') + 1)); return r; };
+  f.limits = async () => ({ images: 5 });
+  return f;
+}
+
+/* ---------- avvio ---------- */
+(async () => {
+  try { S.base = await (await fetch('data.json')).json(); }
+  catch (e) { $('#store').textContent = 'Non riesco a caricare i dati'; return; }
+  refreshIng();
+  const v = location.hash.slice(1); if (['assistente', 'bilanciatore', 'ricette', 'ingredienti', 'profili'].includes(v)) S.view = v;
+  render();
+  await Store.init(); refreshIng(); render();
+  try { $('#onlypan').checked = localStorage.getItem('gelato-onlypan') === '1'; } catch (x) {}
+  use('sample').then(async s => {
+    s = s || serverSample(); sampleFn = s; if (!s) { $('#micnote').textContent = window.claude ? 'Assistente disponibile aprendo la pagina su claude.ai.' : 'Assistente spento: serve il server indicato in config.js (vedi README).'; return; }
+    try { const lim = s.limits ? await s.limits() : null; const im = lim && lim.images; S.imgMax = im ? (typeof im === 'number' ? im : (im.max || im.count || 5)) : 0; } catch (x) { S.imgMax = 0; }
+    if (S.imgMax) { $('#cam').hidden = false; if (S.view === 'ingredienti' && S.edit) drawForm(); }
+  });
+  use('dictation').then(d => {
+    d = d || browserDictation(); dict = d; if (!d) { $('#micnote').textContent ||= 'Per dettare usa il microfono della tastiera.'; return; }
+    $('#mic').hidden = false;
+    d.onPartial(({ text }) => { $('#q').placeholder = text || 'Scrivi o detta la richiesta…'; });
+    d.onFinal(({ text }) => { const q = $('#q'); q.value = (q.value + text).replace(/^\s+/, ''); });
+    d.onState(({ state }) => { $('#mic').classList.toggle('live', state === 'listening' || state === 'starting'); $('#mic').setAttribute('aria-label', state === 'idle' ? 'Detta' : 'Ferma e invia'); $('#micnote').textContent = state === 'listening' ? 'Ti ascolto… premi di nuovo per inviare' : ''; });
+  });
+})();
+}
+</script>
+</body>
+</html>
